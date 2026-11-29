@@ -5,13 +5,13 @@
 <p align="center">Hold a key, talk, let go. Clean, punctuated text appears wherever your cursor is.<br>
 Runs entirely on your own PC. No account, no subscription, nothing you say leaves your computer.</p>
 
-<p align="center"><a href="../../releases/latest"><b>Download for Windows</b></a></p>
+<p align="center"><a href="https://github.com/spyder1g/talk2text/releases/latest/download/Talk2Text.zip"><b>Download for Windows</b></a></p>
 
 ---
 
 ## Install
 
-1. Download `Talk2Text.zip` from the [latest release](../../releases/latest).
+1. Download `Talk2Text.zip` from the [latest release](https://github.com/spyder1g/talk2text/releases/latest).
 2. Right-click the zip, choose **Extract All**, and put the folder somewhere it can stay (Documents is fine). Don't run it from inside the zip.
 3. Open the folder and double-click **Talk2Text.exe**.
    Windows will warn that the publisher is unknown, because the app isn't code-signed. Click **More info**, then **Run anyway** (or **Run**).
