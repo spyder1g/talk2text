@@ -1,0 +1,11 @@
+faster-whisper>=1.2
+nvidia-cublas-cu12
+nvidia-cudnn-cu12==9.*
+sounddevice>=0.5
+numpy
+keyboard>=0.13
+pyperclip>=1.8
+pywebview>=6.0
+pystray>=0.19
+pillow
+pyinstaller

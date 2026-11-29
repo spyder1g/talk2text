@@ -1,0 +1,493 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Talk2Text</title>
+<style>
+  @font-face { font-family: "Geist"; src: url("fonts/Geist-Variable.woff2") format("woff2"); font-weight: 100 900; }
+  @font-face { font-family: "Geist Mono"; src: url("fonts/GeistMono-Variable.woff2") format("woff2"); font-weight: 100 900; }
+
+  /* one accent, zinc neutrals. radius rule: 8px on every control and surface */
+  :root {
+    --bg: #fafafa; --panel: #ffffff; --line: #e4e4e7; --hover: #f4f4f5;
+    --text: #18181b; --muted: #71717a; --faint: #a1a1aa;
+    --accent: #d9480f; --accent-soft: rgba(217,72,15,0.10); --danger: #dc2626;
+    --r: 8px;
+  }
+  body.dark {
+    --bg: #111113; --panel: #18181b; --line: #27272a; --hover: #1f1f23;
+    --text: #e4e4e7; --muted: #a1a1aa; --faint: #71717a;
+    --accent: #ff6a2b; --accent-soft: rgba(255,106,43,0.12); --danger: #f87171;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { height: 100%; overflow: hidden; }
+  body {
+    font-family: "Geist", "Segoe UI", sans-serif; font-size: 14px; line-height: 1.5;
+    background: var(--bg); color: var(--text); -webkit-font-smoothing: antialiased;
+    user-select: none;
+  }
+  button { font: inherit; color: inherit; background: none; border: none; cursor: pointer; }
+  input, textarea, select { font: inherit; color: var(--text); }
+  .glyph { font-family: "Segoe MDL2 Assets"; font-size: 10px; }
+
+  /* --- frame --- */
+  .app { display: grid; grid-template-rows: 44px 1fr; height: 100%; border: 1px solid var(--line); }
+  header {
+    display: flex; align-items: center; padding-left: 18px; border-bottom: 1px solid var(--line);
+  }
+  .brand { display: flex; align-items: center; gap: 9px; font-weight: 600; letter-spacing: -0.01em; }
+  .brand img { width: 20px; height: 20px; border-radius: 5px; }
+  .spacer { flex: 1; }
+  .status { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 13px; margin-right: 10px; }
+  .status .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--faint); }
+  .status.ready .dot { background: var(--accent); }
+  .status.recording .dot { background: var(--danger); animation: blink 1s ease-in-out infinite; }
+  .status.working .dot, .status.loading .dot { background: var(--faint); animation: blink 1.2s ease-in-out infinite; }
+  @keyframes blink { 50% { opacity: .3; } }
+  .winbtn { width: 46px; height: 44px; color: var(--muted); }
+  .winbtn:hover { background: var(--hover); color: var(--text); }
+  .winbtn.close:hover { background: #c42b1c; color: #fff; }
+
+  .body { display: grid; grid-template-columns: 172px 1fr; min-height: 0; }
+  nav { padding: 14px 10px; border-right: 1px solid var(--line); display: flex; flex-direction: column; gap: 2px; }
+  nav button {
+    text-align: left; padding: 7px 10px; border-radius: var(--r); color: var(--muted); font-weight: 500;
+  }
+  nav button:hover { background: var(--hover); color: var(--text); }
+  nav button.on { background: var(--accent-soft); color: var(--accent); }
+  nav .grow { flex: 1; }
+  nav .engine { padding: 0 10px; font-size: 12px; color: var(--faint); line-height: 1.4; }
+
+  main { overflow-y: auto; padding: 28px 32px 32px; min-height: 0; }
+  main::-webkit-scrollbar { width: 10px; }
+  main::-webkit-scrollbar-thumb { background: var(--line); border-radius: 5px; border: 3px solid var(--bg); }
+  section { display: none; max-width: 620px; }
+  section.on { display: block; }
+  h1 { font-size: 22px; font-weight: 600; letter-spacing: -0.02em; line-height: 1.25; }
+  .lede { color: var(--muted); margin-top: 6px; max-width: 60ch; }
+  kbd {
+    font-family: "Geist Mono", monospace; font-size: 0.85em; font-weight: 500;
+    padding: 1px 7px; border: 1px solid var(--line); border-bottom-width: 2px;
+    border-radius: 6px; background: var(--panel);
+  }
+
+  /* --- home --- */
+  .stats { display: flex; margin: 26px 0 30px; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+  .stat { flex: 1; padding: 14px 0 14px 16px; }
+  .stat + .stat { border-left: 1px solid var(--line); }
+  .stat:first-child { padding-left: 0; }
+  .stat b { display: block; font-size: 20px; font-weight: 600; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+  .stat span { font-size: 12px; color: var(--muted); }
+  .list-head { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 6px; }
+  h2 { font-size: 14px; font-weight: 600; }
+  .link { color: var(--muted); font-size: 12px; }
+  .link:hover { color: var(--text); }
+  .item { padding: 12px 0; border-bottom: 1px solid var(--line); display: grid; grid-template-columns: 1fr auto; gap: 12px; }
+  .item p { white-space: pre-wrap; word-break: break-word; user-select: text;
+            display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+  .item .meta { font-size: 12px; color: var(--faint); margin-top: 3px; }
+  .item .acts { display: flex; gap: 2px; opacity: 0; transition: opacity .12s; }
+  .item:hover .acts { opacity: 1; }
+  .icon { width: 30px; height: 30px; border-radius: var(--r); color: var(--muted); }
+  .icon:hover { background: var(--hover); color: var(--text); }
+  .icon .glyph { font-size: 13px; }
+  .empty { padding: 34px 0; color: var(--muted); max-width: 46ch; }
+
+  /* --- setup cards (only on PCs missing an optional part) --- */
+  #setup:empty { display: none; }
+  #setup { margin-top: 22px; display: grid; gap: 10px; }
+  .card { border: 1px solid var(--line); border-radius: var(--r); background: var(--panel); padding: 14px 16px;
+          display: grid; grid-template-columns: 1fr auto; gap: 4px 18px; align-items: center; }
+  .card h3 { font-size: 14px; font-weight: 600; }
+  .card p { color: var(--muted); font-size: 13px; grid-column: 1; }
+  .card .btn { grid-row: 1 / span 2; grid-column: 2; background: var(--accent); color: #fff; }
+  .card .bar { grid-column: 1 / -1; height: 4px; border-radius: 2px; background: var(--line); overflow: hidden; margin-top: 8px; }
+  .card .bar i { display: block; height: 100%; background: var(--accent); transition: width .3s; }
+  .card p.err { color: var(--danger); }
+
+  /* --- forms --- */
+  .field { display: flex; gap: 8px; margin-top: 20px; }
+  .text {
+    flex: 1; height: 36px; padding: 0 12px; border: 1px solid var(--line); border-radius: var(--r);
+    background: var(--panel); outline: none; user-select: text;
+  }
+  .text:focus, textarea:focus, select:focus { border-color: var(--accent); }
+  textarea.text { height: auto; min-height: 36px; padding: 8px 12px; resize: vertical; line-height: 1.45; }
+  .btn {
+    height: 36px; padding: 0 16px; border-radius: var(--r); font-weight: 500;
+    background: var(--text); color: var(--bg); white-space: nowrap;
+  }
+  .btn:active, .icon:active, nav button:active { transform: translateY(1px); }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 18px; }
+  .chip {
+    display: inline-flex; align-items: center; gap: 2px; padding: 4px 4px 4px 10px;
+    border: 1px solid var(--line); border-radius: var(--r); background: var(--panel); font-size: 13px;
+  }
+  .chip button { width: 20px; height: 20px; border-radius: 6px; color: var(--faint); }
+  .chip button:hover { background: var(--hover); color: var(--text); }
+  .chip .glyph { font-size: 8px; }
+  .snip { display: grid; grid-template-columns: 180px 1fr auto; gap: 8px; padding: 10px 0; border-bottom: 1px solid var(--line); align-items: start; }
+  .snip .trig { font-weight: 500; padding-top: 7px; }
+  .snip .exp { color: var(--muted); padding-top: 7px; white-space: pre-wrap; word-break: break-word; user-select: text; }
+  .snip-form { display: grid; grid-template-columns: 180px 1fr auto; gap: 8px; margin-top: 20px; align-items: start; }
+
+  /* --- settings --- */
+  .group { margin-top: 28px; }
+  .group h2 { margin-bottom: 4px; }
+  .row { display: flex; align-items: center; justify-content: space-between; gap: 24px; padding: 11px 0; border-bottom: 1px solid var(--line); }
+  .row .label small { display: block; font-size: 12px; color: var(--muted); }
+  .keybtn {
+    min-width: 92px; height: 32px; padding: 0 12px; border: 1px solid var(--line); border-bottom-width: 2px;
+    border-radius: var(--r); background: var(--panel); font-family: "Geist Mono", monospace; font-weight: 500;
+  }
+  .keybtn.waiting { border-color: var(--accent); color: var(--accent); font-family: "Geist", sans-serif; }
+  select {
+    height: 32px; max-width: 260px; padding: 0 10px; border: 1px solid var(--line);
+    border-radius: var(--r); background: var(--panel); outline: none;
+  }
+  .seg { display: flex; padding: 2px; border: 1px solid var(--line); border-radius: var(--r); background: var(--panel); }
+  .seg button { padding: 4px 11px; border-radius: 6px; color: var(--muted); font-size: 13px; }
+  .seg button.on { background: var(--accent-soft); color: var(--accent); font-weight: 500; }
+  .switch { position: relative; width: 36px; height: 20px; flex-shrink: 0; }
+  .switch input { display: none; }
+  .switch span { position: absolute; inset: 0; border-radius: 10px; background: var(--line); cursor: pointer; transition: background .15s; }
+  .switch span::after {
+    content: ""; position: absolute; width: 16px; height: 16px; top: 2px; left: 2px; border-radius: 50%;
+    background: #fff; transition: transform .15s;
+  }
+  .switch input:checked + span { background: var(--accent); }
+  .switch input:checked + span::after { transform: translateX(16px); }
+  .note { font-size: 12px; color: var(--muted); }
+  .note.warn { color: var(--danger); }
+  .toast {
+    position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%) translateY(8px); opacity: 0;
+    background: var(--text); color: var(--bg); padding: 7px 14px; border-radius: var(--r); font-size: 13px;
+    transition: opacity .15s, transform .15s; pointer-events: none;
+  }
+  .toast.on { opacity: 1; transform: translateX(-50%) translateY(0); }
+  @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+</style>
+</head>
+<body class="dark">
+<div class="app">
+  <header id="header">
+    <div class="brand"><img src="icon.png" alt="">Talk2Text</div>
+    <div class="spacer"></div>
+    <div class="status loading" id="status"><div class="dot"></div><span id="statusText">Starting</span></div>
+    <button class="winbtn close" onclick="pywebview.api.hide()" title="Close (click the pill to reopen)"><span class="glyph">&#xE8BB;</span></button>
+  </header>
+
+  <div class="body">
+    <nav>
+      <button data-tab="home" class="on">Home</button>
+      <button data-tab="dictionary">Dictionary</button>
+      <button data-tab="snippets">Snippets</button>
+      <button data-tab="settings">Settings</button>
+      <div class="grow"></div>
+      <div class="engine" id="engine"></div>
+    </nav>
+
+    <main>
+      <section id="home" class="on">
+        <h1>Hold <kbd class="hk">`</kbd> and talk</h1>
+        <p class="lede">Works in any app. Tap <kbd class="hk">`</kbd> once to keep listening hands-free, tap again to finish. Hold Ctrl with it to rewrite selected text.</p>
+        <div id="setup"></div>
+        <div class="stats">
+          <div class="stat"><b id="sToday">0</b><span>words today</span></div>
+          <div class="stat"><b id="sTotal">0</b><span>words total</span></div>
+          <div class="stat"><b id="sWpm">0</b><span>words per minute</span></div>
+          <div class="stat"><b id="sSaved">0m</b><span>saved vs typing</span></div>
+        </div>
+        <div class="list-head"><h2>Recent</h2><button class="link" id="clearBtn" onclick="clearHistory()">Clear</button></div>
+        <div id="history"></div>
+      </section>
+
+      <section id="dictionary">
+        <h1>Dictionary</h1>
+        <p class="lede">Names, places and work words you say a lot. Talk2Text spells these exactly as written here.</p>
+        <div class="field">
+          <input class="text" id="wordInput" placeholder="Add a word or name" spellcheck="false">
+          <button class="btn" onclick="addWord()">Add</button>
+        </div>
+        <div class="chips" id="words"></div>
+      </section>
+
+      <section id="snippets">
+        <h1>Snippets</h1>
+        <p class="lede">Say the trigger phrase and Talk2Text types the full text instead. Good for links, addresses and replies you send all the time.</p>
+        <div class="snip-form">
+          <input class="text" id="trigInput" placeholder="Trigger, e.g. my booking link" spellcheck="false">
+          <textarea class="text" id="expInput" rows="1" placeholder="Text to type"></textarea>
+          <button class="btn" onclick="addSnippet()">Add</button>
+        </div>
+        <div id="snips" style="margin-top:14px"></div>
+      </section>
+
+      <section id="settings">
+        <h1>Settings</h1>
+
+        <div class="group">
+          <h2>Talking</h2>
+          <div class="row"><div class="label">Talk key<small>Hold to talk, tap for hands-free</small></div>
+            <button class="keybtn" id="HOTKEY" onclick="captureKey('HOTKEY')"></button></div>
+          <div class="row"><div class="label">Cancel key</div>
+            <button class="keybtn" id="CANCEL_KEY" onclick="captureKey('CANCEL_KEY')"></button></div>
+          <div class="row"><div class="label">Microphone</div>
+            <select id="MIC_DEVICE" onchange="save('MIC_DEVICE', this.value)"></select></div>
+        </div>
+
+        <div class="group">
+          <h2>Writing style</h2>
+          <div class="row"><div class="label">Messages<small>Slack, Discord, WhatsApp, Teams</small></div>
+            <div class="seg" data-key="STYLE_MESSAGES"></div></div>
+          <div class="row"><div class="label">Email<small>Gmail, Outlook</small></div>
+            <div class="seg" data-key="STYLE_EMAIL"></div></div>
+          <div class="row"><div class="label">Everything else</div>
+            <div class="seg" data-key="STYLE_OTHER"></div></div>
+        </div>
+
+        <div class="group">
+          <h2>Engine</h2>
+          <div class="row"><div class="label">AI cleanup<small id="cleanupNote">Fixes grammar, drops filler, handles "actually, I meant"</small></div>
+            <label class="switch"><input type="checkbox" id="AI_CLEANUP" onchange="save('AI_CLEANUP', this.checked)"><span></span></label></div>
+          <div class="row"><div class="label">Speech recognition<small id="engineNote"></small></div>
+            <select id="ENGINE" onchange="save('ENGINE', this.value)">
+              <option value="auto">Graphics card if available</option>
+              <option value="gpu">Graphics card only</option>
+              <option value="cpu">Processor only</option>
+            </select></div>
+        </div>
+
+        <div class="group">
+          <h2>App</h2>
+          <div class="row"><div class="label">Floating pill<small>Click it to open this menu, drag it to move it. Off means tray icon only.</small></div>
+            <label class="switch"><input type="checkbox" id="SHOW_OVERLAY" onchange="save('SHOW_OVERLAY', this.checked)"><span></span></label></div>
+          <div class="row"><div class="label">Sounds</div>
+            <label class="switch"><input type="checkbox" id="SOUNDS" onchange="save('SOUNDS', this.checked)"><span></span></label></div>
+          <div class="row"><div class="label">Start with Windows<small>Opens quietly in the tray</small></div>
+            <label class="switch"><input type="checkbox" id="LAUNCH_AT_LOGIN" onchange="save('LAUNCH_AT_LOGIN', this.checked)"><span></span></label></div>
+          <div class="row"><div class="label">Dark mode</div>
+            <label class="switch"><input type="checkbox" id="DARK_MODE" onchange="save('DARK_MODE', this.checked); setDark(this.checked)"><span></span></label></div>
+          <div class="row"><div class="label">Activity log<small>For when something doesn't work</small></div>
+            <button class="link" onclick="pywebview.api.open_log()">Open</button></div>
+        </div>
+      </section>
+    </main>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+  const STYLES = [["formal", "Formal"], ["casual", "Casual"], ["very_casual", "Very casual"]];
+  const LABELS = { loading: "Loading", ready: "Ready", recording: "Listening", working: "Writing", error: "Problem" };
+  let S = {};
+
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const keyName = k => (k === "`" ? "`" : k.length === 1 ? k.toUpperCase() : k.replace(/\b\w/g, c => c.toUpperCase()));
+
+  function toast(msg) {
+    const t = $("toast"); t.textContent = msg; t.classList.add("on");
+    clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove("on"), 1400);
+  }
+
+  document.querySelectorAll("nav button").forEach(b => b.onclick = () => {
+    document.querySelectorAll("nav button").forEach(x => x.classList.toggle("on", x === b));
+    document.querySelectorAll("section").forEach(s => s.classList.toggle("on", s.id === b.dataset.tab));
+    if (b.dataset.tab === "dictionary") setTimeout(() => $("wordInput").focus(), 0);
+  });
+
+  function setDark(on) { document.body.classList.toggle("dark", on); }
+
+  async function save(key, value) {
+    S[key] = value;
+    const r = await pywebview.api.set_setting(key, value);
+    if (!r.ok) toast(r.detail); else toast("Saved");
+  }
+
+  /* --- status + home --- */
+  function ago(ts) {
+    const s = Date.now() / 1000 - ts;
+    if (s < 60) return "just now";
+    if (s < 3600) return Math.floor(s / 60) + "m ago";
+    const d = new Date(ts * 1000);
+    if (s < 86400) return d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+    return d.toLocaleDateString([], { month: "short", day: "numeric" });
+  }
+  function fmtSaved(m) { return m >= 60 ? Math.floor(m / 60) + "h " + (m % 60) + "m" : m + "m"; }
+
+  function onStatus(st) {
+    const el = $("status");
+    el.className = "status " + st.status;
+    let label = LABELS[st.status] || st.status;
+    if (st.status === "recording" && st.detail === "hands-free") label = "Listening, hands-free";
+    if (st.status === "error") label = st.detail || label;
+    $("statusText").textContent = label;
+    $("engine").textContent = st.engine ? st.engine.replace(/ on your /, "\non your ") : "";
+    $("engine").style.whiteSpace = "pre-line";
+    $("engineNote").textContent = st.engine ? "Running " + st.engine : "Loading the speech model";
+
+    const c = st.cleanup || {};
+    const note = $("cleanupNote");
+    if (!S.AI_CLEANUP) { note.textContent = "Off. Using basic cleanup (punctuation, filler words)"; note.className = ""; }
+    else if (c.state === "ready") { note.textContent = "Running locally on " + c.detail; note.className = ""; }
+    else if (c.state === "offline") { note.textContent = "Not set up yet, so basic cleanup is used. Set it up from Home."; note.className = "warn"; }
+    else if (c.state === "missing") { note.textContent = "The AI model isn't downloaded yet. Set it up from Home."; note.className = "warn"; }
+
+    renderSetup(st);
+
+    const s = st.stats;
+    $("sToday").textContent = s.today.toLocaleString();
+    $("sTotal").textContent = s.total.toLocaleString();
+    $("sWpm").textContent = s.wpm || "-";
+    $("sSaved").textContent = fmtSaved(s.saved_min);
+
+    const h = st.history;
+    $("clearBtn").style.display = h.length ? "" : "none";
+    $("history").innerHTML = h.length ? h.map(it => `
+      <div class="item">
+        <div><p>${esc(it.text)}</p>
+          <div class="meta">${esc(it.app || "")} &nbsp; ${ago(it.ts)}${it.how === "edit" ? " &nbsp; edit" : ""}</div></div>
+        <div class="acts">
+          <button class="icon" title="Copy" onclick="copyItem(${it.id})"><span class="glyph">&#xE8C8;</span></button>
+          <button class="icon" title="Delete" onclick="deleteItem(${it.id})"><span class="glyph">&#xE74D;</span></button>
+        </div>
+      </div>`).join("")
+      : `<p class="empty">Nothing here yet. Click into any text box, hold <kbd class="hk">${esc(keyName(S.HOTKEY || "`"))}</kbd> and say something. Everything you dictate shows up here, so nothing gets lost if it lands in the wrong place.</p>`;
+    window._hist = h;
+  }
+  /* --- setup cards --- */
+  let polling = null;
+  function card(title, text, btn, action, job) {
+    const running = job.state === "running";
+    let body = esc(text), extra = "", button = `<button class="btn" onclick="${action}">${esc(btn)}</button>`;
+    if (running) { body = esc(job.detail || "Starting"); button = ""; extra = `<div class="bar"><i style="width:${job.pct}%"></i></div>`; }
+    else if (job.state === "error") { body = `<span class="err">${esc(job.detail)}</span>`; button = `<button class="btn" onclick="${action}">Try again</button>`; }
+    return `<div class="card"><h3>${esc(title)}</h3><p>${body}</p>${button}${extra}</div>`;
+  }
+  function renderSetup(st) {
+    const u = st.setup || {}, c = st.cleanup || {};
+    const cards = [];
+    if (u.speed_offer || u.speed.state === "running" || u.speed.state === "error") {
+      cards.push(card("Faster, more accurate speech",
+        `Your ${u.gpu} can run the big speech model. One-time download, ${u.speed_gb} GB. Dictation keeps working while it downloads.`,
+        "Download", "startSpeed()", u.speed));
+    }
+    const aiNeeded = S.AI_CLEANUP && c.state && c.state !== "ready" && c.state !== "unknown";
+    if (aiNeeded || u.ai.state === "running" || u.ai.state === "error") {
+      cards.push(card("Turn on AI cleanup",
+        `Fixes grammar, drops filler words and handles "actually, I meant". Runs on this PC, nothing is sent anywhere. One-time download, ${u.ai_gb} GB${u.ai_installed ? "" : " (installs the free Ollama app)"}.`,
+        "Set up", "startAI()", u.ai));
+    }
+    $("setup").innerHTML = cards.join("");
+    const busy = u.speed.state === "running" || u.ai.state === "running";
+    if (busy && !polling) polling = setInterval(async () => onStatus(await pywebview.api.get_state()), 1000);
+    if (!busy && polling) { clearInterval(polling); polling = null; }
+  }
+  async function startSpeed() { onStatus(await pywebview.api.start_speed_pack()); }
+  async function startAI() { onStatus(await pywebview.api.start_ai_setup()); }
+
+  function copyItem(id) { const it = window._hist.find(x => x.id === id); if (it) { pywebview.api.copy_text(it.text); toast("Copied"); } }
+  async function deleteItem(id) { onStatus(await pywebview.api.delete_item(id)); }
+  async function clearHistory() {
+    guard = true;
+    const yes = confirm("Delete all dictation history? This can't be undone.");
+    setTimeout(() => guard = false, 300);
+    if (!yes) return;
+    onStatus(await pywebview.api.clear_history());
+  }
+
+  /* --- dictionary --- */
+  function renderWords() {
+    $("words").innerHTML = (S.DICTIONARY || []).map((w, i) =>
+      `<span class="chip">${esc(w)}<button title="Remove" onclick="removeWord(${i})"><span class="glyph">&#xE8BB;</span></button></span>`).join("");
+  }
+  function addWord() {
+    const v = $("wordInput").value.trim();
+    if (!v) return;
+    const list = (S.DICTIONARY || []).filter(w => w.toLowerCase() !== v.toLowerCase());
+    list.unshift(v);
+    $("wordInput").value = "";
+    save("DICTIONARY", list); renderWords();
+  }
+  function removeWord(i) { const list = [...S.DICTIONARY]; list.splice(i, 1); save("DICTIONARY", list); renderWords(); }
+  $("wordInput").addEventListener("keydown", e => { if (e.key === "Enter") addWord(); });
+
+  /* --- snippets --- */
+  function renderSnips() {
+    const list = S.SNIPPETS || [];
+    $("snips").innerHTML = list.length ? list.map((p, i) => `
+      <div class="snip"><div class="trig">${esc(p[0])}</div><div class="exp">${esc(p[1])}</div>
+        <button class="icon" title="Delete" onclick="removeSnip(${i})"><span class="glyph">&#xE74D;</span></button></div>`).join("")
+      : `<p class="empty">No snippets yet. Try a trigger like "my booking link" with your calendar URL as the text.</p>`;
+  }
+  function addSnippet() {
+    const t = $("trigInput").value.trim(), x = $("expInput").value;
+    if (!t || !x.trim()) { toast("Add both a trigger and the text"); return; }
+    const list = (S.SNIPPETS || []).filter(p => p[0].toLowerCase() !== t.toLowerCase());
+    list.push([t, x]);
+    $("trigInput").value = ""; $("expInput").value = "";
+    save("SNIPPETS", list); renderSnips();
+  }
+  function removeSnip(i) { const list = [...S.SNIPPETS]; list.splice(i, 1); save("SNIPPETS", list); renderSnips(); }
+
+  /* --- settings --- */
+  async function captureKey(which) {
+    const btn = $(which);
+    btn.textContent = "Press a key"; btn.classList.add("waiting");
+    guard = true; capturing = true;
+    const name = await pywebview.api.capture_key();
+    capturing = false; setTimeout(() => guard = false, 300);
+    btn.classList.remove("waiting");
+    if (name && name !== "esc" || which === "CANCEL_KEY" && name) { await save(which, name); }
+    btn.textContent = keyName(S[which]);
+    document.querySelectorAll(".hk").forEach(k => k.textContent = keyName(S.HOTKEY));
+  }
+
+  function fill(s) {
+    S = s;
+    setDark(s.DARK_MODE);
+    $("HOTKEY").textContent = keyName(s.HOTKEY);
+    $("CANCEL_KEY").textContent = keyName(s.CANCEL_KEY);
+    document.querySelectorAll(".hk").forEach(k => k.textContent = keyName(s.HOTKEY));
+    for (const k of ["AI_CLEANUP", "SHOW_OVERLAY", "SOUNDS", "LAUNCH_AT_LOGIN", "DARK_MODE"]) $(k).checked = s[k];
+    $("ENGINE").value = s.ENGINE;
+    const mics = s._mics || [];
+    $("MIC_DEVICE").innerHTML = `<option value="">Windows default</option>` +
+      mics.map(m => `<option value="${esc(m)}">${esc(m)}</option>`).join("");
+    $("MIC_DEVICE").value = mics.includes(s.MIC_DEVICE) ? s.MIC_DEVICE : "";
+    document.querySelectorAll(".seg").forEach(seg => {
+      const key = seg.dataset.key;
+      seg.innerHTML = STYLES.map(([v, l]) => `<button data-v="${v}" class="${s[key] === v ? "on" : ""}">${l}</button>`).join("");
+      seg.querySelectorAll("button").forEach(b => b.onclick = () => {
+        seg.querySelectorAll("button").forEach(x => x.classList.toggle("on", x === b));
+        save(key, b.dataset.v);
+      });
+    });
+    renderWords(); renderSnips();
+  }
+
+  /* the menu behaves like a popover: drag by the header, closes on click-away or Esc */
+  let guard = false, capturing = false;
+  $("header").addEventListener("mousedown", async e => {
+    if (e.button !== 0 || e.target.closest("button")) return;
+    guard = true;
+    try { await pywebview.api.start_drag(); } finally { setTimeout(() => guard = false, 300); }
+  });
+  window.addEventListener("blur", () => setTimeout(() => {
+    if (guard || document.hasFocus()) return;
+    const a = document.activeElement;
+    if (a && a.tagName === "SELECT") return;
+    pywebview.api.hide_on_blur();
+  }, 180));
+  document.addEventListener("keydown", e => { if (e.key === "Escape" && !capturing) pywebview.api.hide(); });
+
+  window.addEventListener("pywebviewready", async () => {
+    fill(await pywebview.api.get_settings());
+    onStatus(await pywebview.api.get_state());
+    // refresh relative times and stats while the window is open
+    setInterval(async () => { if (!document.hidden) onStatus(await pywebview.api.get_state()); }, 30000);
+  });
+</script>
+</body>
+</html>

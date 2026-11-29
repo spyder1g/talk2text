@@ -1,0 +1,23 @@
+# private history and old builds
+archive/
+
+# build output and the release zip (uploaded to GitHub Releases instead)
+*.zip
+*.zip.part
+build/
+dist/
+*.spec
+
+# fetched at build time by tools/fetch_model.py
+assets/models/
+
+# python
+__pycache__/
+*.pyc
+.venv/
+
+# never commit local data or secrets
+settings.json
+history.db
+*.log
+.env
